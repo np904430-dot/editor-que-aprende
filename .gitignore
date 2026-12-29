@@ -1,0 +1,15 @@
+# Nada de vídeo, projeto ou material de cliente no repositório
+__pycache__/
+*.pyc
+.env*
+*.mp4
+*.mov
+*.mkv
+*.wav
+*.mp3
+*.prproj
+*.prin
+referencias/*
+!referencias/LEIA.md
+trabalho/
+Adobe Premiere Pro Auto-Save/
