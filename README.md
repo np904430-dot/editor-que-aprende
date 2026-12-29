@@ -47,7 +47,7 @@ Para comparar a sua edição com a referência:
 python medir.py comparar "referencia.mp4" "minha-edicao.mp4"
 ```
 
-Ele mostra os números lado a lado e avisa se achou tela preta ou falta de som. Tudo roda no seu computador.
+Ele mostra os números lado a lado e avisa se achou tela preta, falta de som ou imagem esticada. Tudo roda no seu computador. A contagem de cortes pode errar: clarão, pulo de câmera e fusão confundem o programa.
 
 ## Editar no Premiere
 
@@ -69,7 +69,7 @@ Ele mostra os números lado a lado e avisa se achou tela preta ou falta de som. 
 |---|---|
 | Cortar e montar trechos | Mudar a velocidade do clipe |
 | Fade de imagem e de som | Transição pronta do Premiere |
-| Zoom in e zoom out | Correção de cor |
+| Zoom e giro | Correção de cor |
 | Volume e desfoque | Mover a imagem na tela |
 | Legenda por arquivo `.srt` | Trocar o texto de um modelo de título |
 | Vídeo vertical e exportação | Aparar um clipe já montado |

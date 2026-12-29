@@ -15,10 +15,13 @@ import statistics
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from operator import sub
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent
+GRADE = (24, 14)     # miniatura usada para comparar cores
 TAXA = 8000          # amostras por segundo usadas só para medir volume
+LIMIAR = 0.04        # pulo mínimo de cor para contar como corte
 SILENCIO = -90.0     # piso, em dB
 
 
@@ -35,44 +38,51 @@ def rodar(cmd):
 
 def informacoes(video):
     bruto = rodar(["ffprobe", "-v", "error", "-show_entries",
-                   "format=duration:stream=codec_type,width,height,avg_frame_rate",
+                   "format=duration:stream=codec_type,width,height,avg_frame_rate,sample_aspect_ratio",
                    "-of", "json", str(video)])
     dados = json.loads(bruto)
     imagem = next((x for x in dados["streams"] if x["codec_type"] == "video"), None)
     if not imagem:
         raise ErroDeMedida(f"{video} não tem imagem.")
     n, d = imagem["avg_frame_rate"].split("/")
+    pixel = imagem.get("sample_aspect_ratio", "1:1")
     return {
         "largura": imagem["width"], "altura": imagem["height"],
         "qps": round(int(n) / int(d), 3) if int(d) else 0,
+        "pixel_quadrado": pixel in ("1:1", "0:1", "N/A"),
         "duracao": round(float(dados["format"]["duration"]), 3),
         "tem_audio": any(x["codec_type"] == "audio" for x in dados["streams"]),
     }
 
 
-def cortes_e_brilho(video, limiar):
-    """Uma passada só: nota de mudança de cena e brilho médio de cada quadro."""
-    texto = rodar(["ffmpeg", "-v", "error", "-i", str(video), "-an", "-vf",
-                   "scale=320:-2,select='gte(scene,0)',signalstats,metadata=print:file=-",
-                   "-f", "null", "-"]).decode("utf-8", "replace")
-    quadros, atual = [], None
-    for linha in texto.splitlines():
-        if m := re.search(r"pts_time:([\d.]+)", linha):
-            atual = [float(m[1]), 0.0, 0.0]
-            quadros.append(atual)
-        elif atual and "lavfi.scene_score=" in linha:
-            atual[1] = float(linha.split("=")[1])
-        elif atual and "signalstats.YAVG=" in linha:
-            atual[2] = float(linha.split("=")[1])
-    cortes = []
-    for t, nota, _ in quadros:
+def cortes_e_brilho(video, qps, limiar):
+    """Compara as cores de cada quadro com as do anterior, numa miniatura.
+
+    Corte é um pulo de cor que passa do limiar e também se destaca dos quadros
+    vizinhos. Assim, câmera em movimento não vira corte.
+    """
+    qps = min(qps or 30, 30)
+    bruto = rodar(["ffmpeg", "-v", "error", "-i", str(video), "-an", "-vf",
+                   f"fps={qps},scale={GRADE[0]}:{GRADE[1]}:flags=area",
+                   "-pix_fmt", "rgb24", "-f", "rawvideo", "-"])
+    n = GRADE[0] * GRADE[1] * 3
+    quadros = [bruto[i:i + n] for i in range(0, len(bruto) - n + 1, n)]
+    pulo = [0.0] + [sum(map(abs, map(sub, x, y))) / n / 255 for x, y in zip(quadros, quadros[1:])]
+    achados = []
+    for i, valor in enumerate(pulo):
+        vizinhos = pulo[max(1, i - 8):max(1, i - 1)] + pulo[i + 2:i + 9]
+        comum = statistics.median(vizinhos) if vizinhos else 0
         # dois avisos colados são o mesmo corte (clarão, fusão curta)
-        if t > 0.1 and nota >= limiar and (not cortes or t - cortes[-1] > 0.15):
-            cortes.append(round(t, 3))
-    return cortes, [(q[0], q[2]) for q in quadros]
+        if (valor >= limiar and valor >= 5 * (comum + 0.002)
+                and (not achados or i / qps - achados[-1][0] > 0.25)):
+            achados.append((round(i / qps, 3), valor))
+    # o que é pequeno perto dos outros cortes do mesmo vídeo costuma ser efeito
+    piso = 0.35 * statistics.median(v for _, v in achados) if achados else 0
+    cortes = [t for t, v in achados if v >= piso]
+    return cortes, [(i / qps, sum(q) / n) for i, q in enumerate(quadros)]
 
 
-def trechos_pretos(brilho, duracao, limite=18.0, minimo=0.1):
+def trechos_pretos(brilho, duracao, limite=3.0, minimo=0.1):
     saida, inicio = [], None
     for t, y in brilho:
         if y <= limite and inicio is None:
@@ -103,13 +113,13 @@ def volume_por_segundo(video):
     return saida
 
 
-def medir(video, limiar=0.3):
+def medir(video, limiar=LIMIAR):
     video = Path(video)
     if not video.is_file():
         raise ErroDeMedida(f"Não achei o arquivo: {video}")
     info = informacoes(video)
     with ThreadPoolExecutor(2) as grupo:
-        imagem = grupo.submit(cortes_e_brilho, video, limiar)
+        imagem = grupo.submit(cortes_e_brilho, video, info["qps"], limiar)
         som = grupo.submit(volume_por_segundo, video) if info["tem_audio"] else None
         cortes, brilho = imagem.result()
         volume = som.result() if som else []
@@ -161,7 +171,7 @@ def ficha(nome, m):
 
 Cortes, em segundos: {lista}
 
-A contagem pode errar: fusão lenta escapa e clarão pode contar como corte.
+A contagem pode errar: fusão lenta escapa, e clarão ou pulo brusco da imagem pode contar como corte.
 
 ## Preencher olhando `quadros.jpg`
 O agente escreve aqui o que **vê**. O que ele não consegue ver ou ouvir, ele diz que não sabe.
@@ -211,6 +221,8 @@ def comparar(a):
         print(f"{rotulo:20}{br(ref[chave], unidade):>14}{br(meu[chave], unidade):>14}")
     for ini, fim in meu["trechos_pretos"]:
         print(f"Confira: tela preta de {br(ini)} a {br(fim)} s na sua edição.")
+    if not meu["pixel_quadrado"]:
+        print("Confira: a proporção do pixel não é 1:1, a imagem pode aparecer esticada.")
     if meu["volume_medio_db"] is None:
         print("Confira: a sua edição está sem som audível.")
     print("Números parecidos não provam que ficou bom. Assista antes de publicar.")
@@ -229,8 +241,8 @@ def main():
     c.add_argument("referencia")
     c.add_argument("edicao")
     for x in (e, c):
-        x.add_argument("--limiar", type=float, default=0.3,
-                       help="0 a 1; menor acha mais cortes (padrão 0.3)")
+        x.add_argument("--limiar", type=float, default=LIMIAR,
+                       help="0 a 1; menor acha mais cortes (padrão %(default)s)")
     a = p.parse_args()
     try:
         for programa in ("ffmpeg", "ffprobe"):

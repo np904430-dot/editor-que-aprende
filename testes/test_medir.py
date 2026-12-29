@@ -53,6 +53,23 @@ class Medir(unittest.TestCase):
         self.assertAlmostEqual(m["trechos_pretos"][0][0], 1.0, delta=0.05)
         self.assertIsNone(m["volume_medio_db"])
 
+    def test_cenas_de_cor_parecida_e_camera_andando(self):
+        """Dois trechos parecidos e em movimento: um corte só, no lugar certo."""
+        v = self.p / "parecidas.mp4"
+        fundo = "geq=r='{r}+30*sin((X+T*60)/25)':g='60+30*sin(Y/25)':b='40':s=320x180"
+        partes = [f"nullsrc=s=320x180:r=30:d=2,format=rgb24,{fundo.format(r=r).rsplit(':s=', 1)[0]}" for r in (110, 150)]
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", partes[0], "-f", "lavfi", "-i", partes[1],
+                        "-filter_complex", "[0][1]concat=n=2,format=yuv420p", str(v)], check=True)
+        cortes = medir.medir(v)["cortes"]
+        self.assertEqual(len(cortes), 1, cortes)
+        self.assertAlmostEqual(cortes[0], 2.0, delta=0.04)
+
+    def test_avisa_imagem_esticada(self):
+        v = self.p / "esticada.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=red:s=320x180:r=30:d=1",
+                        "-vf", "setsar=16/9", "-pix_fmt", "yuv420p", str(v)], check=True)
+        self.assertIn("esticada", self.rodar("comparar", v, v).stdout)
+
     def rodar(self, *args):
         return subprocess.run([sys.executable, str(RAIZ / "medir.py"), *map(str, args)],
                               capture_output=True, text=True, encoding="utf-8")

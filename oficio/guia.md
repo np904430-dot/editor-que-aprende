@@ -20,7 +20,7 @@ Pontos de partida. O estilo da pessoa e a ficha da referência mandam mais do qu
 | Short vertical | O gancho de 2 segundos | Abertura, vinheta, segundo assunto | O desfecho |
 | Edit com música | A batida | Tudo que atrasa o próximo impacto | O impacto no tempo 1 |
 
-**Edit com música:** batida = 60 ÷ BPM. A 140 BPM, a batida dura 0,429 s e o compasso de 4 tempos, 1,714 s. Coloque o impacto no começo do compasso e meça a diferença no vídeo exportado.
+**Edit com música:** batida = 60 ÷ BPM. A 140 BPM, a batida dura 0,429 s e o compasso de 4 tempos, 1,714 s. Coloque o impacto no começo do compasso e meça a diferença no vídeo exportado. Clarão que pisca muitas vezes por segundo pode fazer mal a quem tem epilepsia fotossensível: fique em até 3 por segundo.
 
 **Short:** 1080×1920. Deixe livres cerca de 12% em cima, 25% embaixo e 12% à direita, onde ficam os botões do aplicativo.
 

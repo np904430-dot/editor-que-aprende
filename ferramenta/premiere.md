@@ -28,7 +28,10 @@ Num Premiere em português, nome em inglês dá "Effect not found". Confirme com
 | Fade | Keyframes de opacidade: 0 → 100 no começo, 100 → 0 no fim |
 | Zoom | Keyframes de escala: 100 → 115 é leve, acima de 150 é um soco |
 | Fade e volume do áudio | Keyframe ou valor fixo em `Volume` → `Nível`, com a fórmula abaixo |
-| Desfoque | `pr_apply_effect("Desfoque gaussiano")` e depois a propriedade `Valor` |
+| Desfoque | `pr_apply_effect("Desfoque gaussiano")` e depois a propriedade `Valor`, fixa ou com keyframe |
+| Giro | Keyframes em `Movimento` → `Rotação`, em graus. Aumente a escala junto, para o canto preto não aparecer |
+| Clarão na batida | Clipe branco curto na trilha de cima (`pr_apply_cut_plan` com `idx: 1`) e opacidade de 45 a 80 até 0 em 5 quadros. Dez quadros com 85 a 100 lavaram a imagem |
+| Trocar um keyframe | `pr_add_keyframe` no mesmo tempo troca o valor, sem criar outro |
 | Legenda | Importar um `.srt` e usar `pr_create_caption_track` |
 | Título | Imagem PNG transparente na trilha de cima |
 | Vertical | `pr_set_sequence_format(1080, 1920)` e escala 177,8 em vídeo 1920×1080 |
@@ -51,6 +54,7 @@ Num Premiere em português, nome em inglês dá "Effect not found". Confirme com
 Velocidade do clipe, transição pronta, correção de cor, trocar o texto de um modelo de título, `pr_set_clip_transform`, `pr_add_audio_fade`, `pr_set_audio_level` e `pr_duck_music`. Transição sai por keyframe de opacidade; velocidade, por uma cópia feita no `ffmpeg`.
 
 ## Perigo
+- Arquivo com proporção de pixel diferente de 1:1 aparece esticado, sem aviso. No `ffmpeg`, termine o recorte com `setsar=1`.
 - `pr_close_gaps` refaz os clipes e **apaga efeitos e keyframes**. Feche buracos antes de aplicar qualquer efeito.
 - `pr_split_clip` erra o ponto em vídeo de 60 quadros por segundo.
 - Exportação longa pode dar "timeout" e continuar rodando. Espere o arquivo parar de crescer, não mande de novo.
